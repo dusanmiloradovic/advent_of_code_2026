@@ -1,8 +1,10 @@
 pub mod utils;
 pub mod dusty_shed;
 pub mod robot_colors;
+pub mod square_count;
 
 fn main() {
     //dusty_shed::result();
-    robot_colors::solve();
+    //robot_colors::solve();
+    square_count::solve();
 }
