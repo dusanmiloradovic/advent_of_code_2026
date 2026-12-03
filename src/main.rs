@@ -6,5 +6,6 @@ pub mod square_count;
 fn main() {
     //dusty_shed::result();
     //robot_colors::solve();
-    square_count::solve();
+    //square_count::solve();
+    square_count::solve_skewed();
 }
