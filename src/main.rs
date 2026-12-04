@@ -2,10 +2,12 @@ pub mod utils;
 pub mod dusty_shed;
 pub mod robot_colors;
 pub mod square_count;
+pub mod barcode;
 
 fn main() {
     //dusty_shed::result();
     //robot_colors::solve();
     //square_count::solve();
-    square_count::solve_skewed();
+    //square_count::solve_skewed();
+    barcode::solve();
 }
