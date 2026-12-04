@@ -9,5 +9,5 @@ fn main() {
     //robot_colors::solve();
     //square_count::solve();
     //square_count::solve_skewed();
-    barcode::solve();
+    barcode::solve_big();
 }

@@ -23,7 +23,7 @@ fn fill_sample(sample1: &mut Vec<char>, sample2: &Vec<char>) {
     }
 }
 
-fn lineCost(barcode: &str) -> usize {
+fn line_cost(barcode: &str) -> usize {
     for i in 1..barcode.len() {
         let mut sample: Vec<char> = barcode[0..i].chars().collect();
         let mut satisfied = true;
@@ -54,7 +54,14 @@ pub fn solve() {
     let lines = read_file("day_4.txt");
     let mut cost = 0;
     for l in lines {
-        cost = cost + lineCost(&l);
+        cost = cost + line_cost(&l);
     }
+    println!("Cost = {}", cost);
+}
+
+pub fn solve_big(){
+    let lines = read_file("day_4.txt");
+    let l = lines.concat();
+    let cost = line_cost(&l);
     println!("Cost = {}", cost);
 }
