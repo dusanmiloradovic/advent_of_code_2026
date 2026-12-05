@@ -3,11 +3,14 @@ pub mod dusty_shed;
 pub mod robot_colors;
 pub mod square_count;
 pub mod barcode;
+pub mod microwave;
 
 fn main() {
     //dusty_shed::result();
     //robot_colors::solve();
     //square_count::solve();
     //square_count::solve_skewed();
-    barcode::solve_big();
+    //barcode::solve_big();
+    //microwave::solve();
+    microwave::solve_four_dig();
 }
