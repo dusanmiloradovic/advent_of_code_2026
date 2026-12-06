@@ -190,10 +190,50 @@ pub fn solve_coordinates() {
     //     potential_edges,
     //     potential_edges.len()
     // );
-    let vk: Vec<usize> = vertices.keys().into_iter().copied().collect();
-    let b = vertices[&vk[0]].first().unwrap();
-    let edge = bfs(&potential_edges, *b);
-
-    println!("{:?} {}", edge, edge.len());
-    println!("{:?}", vertices);
+    // let b = vertices[&vk[0]].first().unwrap();
+    // let edge = bfs(&potential_edges, *b);
+    //
+    // println!("{:?} {}", edge, edge.len());
+    // println!("{:?}", vertices);
+}
+pub fn common_edges(
+    graph: &BTreeMap<usize, BTreeSet<usize>>,
+    passed: &Vec<usize>,
+    edges: &Vec<usize>,
+) {
+    let mut edges = edges.clone();
+    let mut potentials: Vec<BTreeSet<usize>> = Vec::new();
+    for e in &edges {
+        let g = &graph[&e];
+        potentials.push(g.clone());
+    }
+    for i in 0..potentials.len() {
+        for j in 1..potentials.len() {
+            let common: BTreeSet<usize> = potentials[i]
+                .intersection(&potentials[j])
+                .copied()
+                .collect();
+            println!("{} {:?} {}", &edges[i], common, &edges[j]);
+        }
+    }
+}
+pub fn bottom_up() {
+    let graph = get_graph();
+    let initial: usize = 246; //solution of the first part
+    let mut edges: Vec<usize> = Vec::new();
+    for i in graph.get(&initial).unwrap().into_iter() {
+        edges.push(*i);
+    }
+    common_edges(&graph, &vec![initial], &edges);
+    //by reading the above output, this is the starting matrix:
+    let mut matrix = [[0usize; 41]; 41];
+    matrix[19][19] = 1575;
+    matrix[19][20] = 31;
+    matrix[19][21] = 898;
+    matrix[20][19] = 116;
+    matrix[20][20] = 246;
+    matrix[20][21] = 161;
+    matrix[21][19] = 171;
+    matrix[21][20] = 363;
+    matrix[21][21] = 1585;
 }

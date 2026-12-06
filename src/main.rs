@@ -14,7 +14,8 @@ fn main() {
     //barcode::solve_big();
     //microwave::solve();
     //microwave::solve_four_dig();
-    grid::solve();
+    //grid::solve();
     //grid::solve_coordinates();
     //grid::solve_with_distance_matrix();
+    grid::bottom_up();
 }
