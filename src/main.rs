@@ -4,6 +4,7 @@ pub mod robot_colors;
 pub mod square_count;
 pub mod barcode;
 pub mod microwave;
+pub mod grid;
 
 fn main() {
     //dusty_shed::result();
@@ -12,5 +13,8 @@ fn main() {
     //square_count::solve_skewed();
     //barcode::solve_big();
     //microwave::solve();
-    microwave::solve_four_dig();
+    //microwave::solve_four_dig();
+    grid::solve();
+    //grid::solve_coordinates();
+    //grid::solve_with_distance_matrix();
 }
