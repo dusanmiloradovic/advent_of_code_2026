@@ -217,6 +217,79 @@ pub fn common_edges(
         }
     }
 }
+
+pub fn common_edge(graph: &BTreeMap<usize, BTreeSet<usize>>,
+                   passed: &Vec<usize>,v1:usize,v2:usize)->usize{
+    let n1 = graph[&v1].clone();
+    let n2 =graph[&v2].clone();
+    let mut common: BTreeSet<usize> = n1.intersection(&n2).copied().collect();
+    common.retain(|x|!passed.contains(x));
+    if common.len()!=1{
+        println!("{:?}",common);
+        panic!("This shouldn't happen");
+    }
+    common.first().unwrap().clone()
+}
+
+fn get_edge_inner_value(graph:&BTreeMap<usize,BTreeSet<usize>>,matrix: &mut [[usize;41];41], already_passed: &mut Vec<usize>, y:usize,x:usize)->usize{
+    let val = &matrix[y][x];
+    let mut neighbours = graph[&val].clone();
+    neighbours.retain(|x| !already_passed.contains(x));
+    if neighbours.len()!=1{
+        println!("{:?}", neighbours);
+        panic!("This shouldn't happen");
+    }
+    let _v = neighbours.first().unwrap();
+    already_passed.push(*_v);
+    *_v
+}
+fn ripple_fill(graph:&BTreeMap<usize,BTreeSet<usize>>,matrix: &mut [[usize;41];41], already_passed: &mut Vec<usize>) {
+    let mut radius = 1;
+    let center = 21;
+    while radius<21{
+        let edge_size = radius *2 +1;
+        let hor_edge_start_x:usize = center-radius+1;//excluding left edge
+        let hor_edge_end_x:usize = center+radius -1;//excuding right edge;
+        let top_edge_y = center-radius;
+        let bottom_edge_y = center+radius;
+        for x in hor_edge_start_x..=hor_edge_end_x {
+            let v = get_edge_inner_value(graph,matrix, already_passed, top_edge_y,x);
+            matrix[top_edge_y-1][x]=v;
+
+            let vv = get_edge_inner_value(graph,matrix, already_passed, bottom_edge_y,x);
+            matrix[bottom_edge_y+1][x] =vv;
+        }
+        let h_tle = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_start_x -1], matrix[top_edge_y-1][hor_edge_start_x]);
+        let h_ble = common_edge(&graph, already_passed, matrix[bottom_edge_y][hor_edge_start_x -1], matrix[bottom_edge_y+1][hor_edge_start_x]);
+        let h_tre = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_end_x +1], matrix[top_edge_y-1][hor_edge_end_x]);
+        let h_bre = common_edge(&graph, already_passed, matrix[bottom_edge_y][hor_edge_end_x +1], matrix[bottom_edge_y+1][hor_edge_end_x]);
+        matrix[top_edge_y-1][hor_edge_start_x-1] = h_tle;
+        matrix[bottom_edge_y+1][hor_edge_start_x-1] =h_ble;
+        matrix[top_edge_y-1][hor_edge_end_x+1] = h_tre;
+        matrix[bottom_edge_y+1][hor_edge_end_x+1] = h_bre;
+
+        let ver_edge_start_y:usize = center-radius+1;//excluding left edge
+        let ver_edge_end_y:usize = center+radius -1;//excuding right edge;
+        let left_edge_x = center-radius;
+        let right_edge_x = center+radius;
+        for y in ver_edge_start_y..=ver_edge_end_y {
+            let v = get_edge_inner_value(graph,matrix, already_passed, y,left_edge_x);
+            matrix[y][left_edge_x-1]=v;
+
+            let vv = get_edge_inner_value(graph,matrix, already_passed, y,right_edge_x);
+            matrix[y][right_edge_x+1] =vv;
+        }
+        let v_tle = common_edge(&graph, already_passed, matrix[ver_edge_start_y][left_edge_x -1], matrix[ver_edge_start_y-1][left_edge_x]);
+
+        let v_tre = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_end_x +1], matrix[top_edge_y-1][hor_edge_end_x]);
+        let v_bre = common_edge(&graph, already_passed, matrix[ver_edge_end_y][right_edge_x +1], matrix[ver_edge_end_y+1][right_edge_x]);
+
+        matrix[top_edge_y-1][hor_edge_start_x-1] = h_tle;
+        matrix[bottom_edge_y+1][hor_edge_start_x-1] =h_ble;
+        matrix[top_edge_y-1][hor_edge_end_x+1] = h_tre;
+        matrix[bottom_edge_y+1][hor_edge_end_x+1] = h_bre;
+    }
+}
 pub fn bottom_up() {
     let graph = get_graph();
     let initial: usize = 246; //solution of the first part
@@ -236,4 +309,5 @@ pub fn bottom_up() {
     matrix[21][19] = 171;
     matrix[21][20] = 363;
     matrix[21][21] = 1585;
+    let already_passed: Vec<usize> = vec![1575, 31, 898, 116, 246, 161, 171, 363, 1585];
 }
