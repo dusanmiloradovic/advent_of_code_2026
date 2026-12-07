@@ -1,10 +1,11 @@
-pub mod utils;
-pub mod dusty_shed;
-pub mod robot_colors;
-pub mod square_count;
 pub mod barcode;
-pub mod microwave;
+pub mod dusty_shed;
 pub mod grid;
+pub mod microwave;
+pub mod robot_colors;
+pub mod shovel_map;
+pub mod square_count;
+pub mod utils;
 
 fn main() {
     //dusty_shed::result();
@@ -17,5 +18,6 @@ fn main() {
     //grid::solve();
     //grid::solve_coordinates();
     //grid::solve_with_distance_matrix();
-    grid::bottom_up();
+    //grid::bottom_up();
+    shovel_map::solve();
 }
