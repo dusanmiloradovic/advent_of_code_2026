@@ -1,5 +1,5 @@
 use crate::utils::read_file;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn get_graph() -> BTreeMap<usize, BTreeSet<usize>> {
     let mut rez: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
@@ -59,143 +59,6 @@ pub fn solve() {
     println!("{:?}", graph);
 }
 
-fn find_edge(
-    graph: &HashMap<usize, BTreeSet<usize>>,
-    from: usize,
-    to: usize,
-    already_passed: HashSet<usize>,
-) -> Vec<Vec<usize>> {
-    // println!("from {}, to {}", from, to);
-    let mut rez: Vec<Vec<usize>> = Vec::new();
-
-    let mut curr = from;
-
-    let potential_nodes = &graph[&curr];
-    for p in potential_nodes {
-        let nodes = &graph[&p];
-        if nodes.contains(&to) {
-            return vec![vec![*p, to]];
-        }
-        if nodes.len() == 3 {
-            let mut _nodes = nodes.clone();
-            _nodes.remove(&curr);
-            for _n in _nodes {
-                if already_passed.contains(&_n) {
-                    continue;
-                }
-                let mut _ap = already_passed.clone();
-                _ap.insert(_n);
-                _ap.insert(from);
-                let mut _vecs = find_edge(&graph, _n, to, _ap);
-                for v in &mut _vecs {
-                    v.insert(0, *p);
-                }
-                rez.extend(_vecs.clone());
-            }
-        }
-    }
-    rez
-}
-
-fn bfs(graph: &HashMap<usize, BTreeSet<usize>>, start_node: usize) -> Vec<usize> {
-    let mut visited: Vec<usize> = Vec::new();
-    let mut stack: Vec<usize> = Vec::new();
-    let curr = start_node;
-    // visited.push(curr);
-    stack.push(curr);
-    //let mut rez: Vec<Vec<usize>> = vec![vec![from]];
-    let mut arr_distances = vec![vec![0usize; 1682]; 1682];
-
-    while stack.len() > 0 {
-        let curr = stack.pop().unwrap();
-        //println!("visited {:?}", visited);
-        visited.push(curr);
-        let possible = graph.get(&curr);
-        if possible.is_none() {
-            return visited.clone();
-        }
-        // println!(
-        //     "For curr={}, possible={:?}, len={}",
-        //     curr,
-        //     possible,
-        //     possible.len()
-        // );
-
-        let p: BTreeSet<usize> = possible
-            .unwrap()
-            .into_iter()
-            .filter(|c| !visited.contains(c))
-            .map(|c| *c)
-            .collect();
-        // let mut mv: Vec<Vec<usize>> = Vec::new();
-        // for r in &rez {
-        //     for _p in &p {
-        //         let mut nv = r.clone();
-        //         nv.push(*_p);
-        //         mv.push(nv);
-        //     }
-        // }
-        // rez = mv;
-        stack.extend(p);
-    }
-    visited
-    //rez.into_iter().filter(|c| c.contains(&to)).collect()
-}
-
-pub fn solve_coordinates() {
-    let mut graph = get_graph();
-    let mut vertices: HashMap<usize, BTreeSet<usize>> = HashMap::new();
-    let mut potential_edges: HashMap<usize, BTreeSet<usize>> = HashMap::new();
-    for k in graph.keys() {
-        let v = &graph[k];
-        //  println!("k={} v={:?}", k, v);
-        if v.len() == 2 {
-            vertices.insert(*k, v.clone());
-        }
-    }
-
-    for k in graph.keys() {
-        let v = &mut graph[k].clone();
-        if v.len() != 3 {
-            continue;
-        }
-        potential_edges.insert(*k, v.clone());
-    }
-    // println!(
-    //     "{:?} {:?} len={}",
-    //     vertices,
-    //     potential_edges,
-    //     potential_edges.len()
-    // );
-
-    let mut pot_edges_nodes: BTreeSet<usize> =
-        potential_edges.keys().into_iter().cloned().collect();
-    let vert_nodes: Vec<usize> = vertices.keys().into_iter().cloned().collect();
-    pot_edges_nodes.extend(vert_nodes);
-
-    let mut npe: HashMap<usize, BTreeSet<usize>> = HashMap::new();
-    for k in potential_edges.keys() {
-        let mut v = potential_edges[&k].clone();
-        v = v
-            .intersection(&pot_edges_nodes)
-            .into_iter()
-            .copied()
-            .collect();
-        npe.insert(*k, v);
-    }
-    let potential_edges = npe;
-    // println!(
-    //     "{:?} {:?} len={}",
-    //     vertices,
-    //     potential_edges,
-    //     potential_edges.len()
-    // );
-    // let b = vertices[&vk[0]].first().unwrap();
-    // let edge = bfs(&potential_edges, *b);
-    //
-    // println!("{:?} {}", edge, edge.len());
-    // println!("{:?}", vertices);
-}
 pub fn common_edges(
     graph: &BTreeMap<usize, BTreeSet<usize>>,
     passed: &Vec<usize>,
@@ -218,77 +81,182 @@ pub fn common_edges(
     }
 }
 
-pub fn common_edge(graph: &BTreeMap<usize, BTreeSet<usize>>,
-                   passed: &Vec<usize>,v1:usize,v2:usize)->usize{
+pub fn common_edge(
+    graph: &BTreeMap<usize, BTreeSet<usize>>,
+    passed: &Vec<usize>,
+    v1: usize,
+    v2: usize,
+) -> usize {
     let n1 = graph[&v1].clone();
-    let n2 =graph[&v2].clone();
+    let n2 = graph[&v2].clone();
     let mut common: BTreeSet<usize> = n1.intersection(&n2).copied().collect();
-    common.retain(|x|!passed.contains(x));
-    if common.len()!=1{
-        println!("{:?}",common);
+    common.retain(|x| !passed.contains(x));
+    if common.len() != 1 {
+        println!("{:?}", common);
         panic!("This shouldn't happen");
     }
     common.first().unwrap().clone()
 }
 
-fn get_edge_inner_value(graph:&BTreeMap<usize,BTreeSet<usize>>,matrix: &mut [[usize;41];41], already_passed: &mut Vec<usize>, y:usize,x:usize)->usize{
+fn get_edge_inner_value(
+    graph: &BTreeMap<usize, BTreeSet<usize>>,
+    matrix: &mut [[usize; 41]; 41],
+    already_passed: &mut Vec<usize>,
+    y: usize,
+    x: usize,
+) -> usize {
     let val = &matrix[y][x];
+    // println!("Getting edge inner value for {}",val);
     let mut neighbours = graph[&val].clone();
     neighbours.retain(|x| !already_passed.contains(x));
-    if neighbours.len()!=1{
-        println!("{:?}", neighbours);
+    if neighbours.len() != 1 {
+        println!("{:?},{},{}", neighbours, x, y);
+        println!("{:?},{},{}", matrix, matrix.len(), matrix[0].len());
         panic!("This shouldn't happen");
     }
     let _v = neighbours.first().unwrap();
     already_passed.push(*_v);
     *_v
 }
-fn ripple_fill(graph:&BTreeMap<usize,BTreeSet<usize>>,matrix: &mut [[usize;41];41], already_passed: &mut Vec<usize>) {
+fn ripple_fill(
+    graph: &BTreeMap<usize, BTreeSet<usize>>,
+    matrix: &mut [[usize; 41]; 41],
+    already_passed: &mut Vec<usize>,
+) {
     let mut radius = 1;
-    let center = 21;
-    while radius<21{
-        let edge_size = radius *2 +1;
-        let hor_edge_start_x:usize = center-radius+1;//excluding left edge
-        let hor_edge_end_x:usize = center+radius -1;//excuding right edge;
-        let top_edge_y = center-radius;
-        let bottom_edge_y = center+radius;
+    let center = 20;
+    while radius < 20 {
+        let edge_size = radius * 2 + 1;
+        let hor_edge_start_x: usize = center - radius + 1; //excluding left edge
+        let hor_edge_end_x: usize = center + radius - 1; //excuding right edge;
+        let top_edge_y = center - radius;
+        let bottom_edge_y = center + radius;
         for x in hor_edge_start_x..=hor_edge_end_x {
-            let v = get_edge_inner_value(graph,matrix, already_passed, top_edge_y,x);
-            matrix[top_edge_y-1][x]=v;
+            let v = get_edge_inner_value(graph, matrix, already_passed, top_edge_y, x);
+            matrix[top_edge_y - 1][x] = v;
+            already_passed.push(v);
 
-            let vv = get_edge_inner_value(graph,matrix, already_passed, bottom_edge_y,x);
-            matrix[bottom_edge_y+1][x] =vv;
+            let vv = get_edge_inner_value(graph, matrix, already_passed, bottom_edge_y, x);
+            matrix[bottom_edge_y + 1][x] = vv;
+            already_passed.push(vv);
         }
-        let h_tle = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_start_x -1], matrix[top_edge_y-1][hor_edge_start_x]);
-        let h_ble = common_edge(&graph, already_passed, matrix[bottom_edge_y][hor_edge_start_x -1], matrix[bottom_edge_y+1][hor_edge_start_x]);
-        let h_tre = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_end_x +1], matrix[top_edge_y-1][hor_edge_end_x]);
-        let h_bre = common_edge(&graph, already_passed, matrix[bottom_edge_y][hor_edge_end_x +1], matrix[bottom_edge_y+1][hor_edge_end_x]);
-        matrix[top_edge_y-1][hor_edge_start_x-1] = h_tle;
-        matrix[bottom_edge_y+1][hor_edge_start_x-1] =h_ble;
-        matrix[top_edge_y-1][hor_edge_end_x+1] = h_tre;
-        matrix[bottom_edge_y+1][hor_edge_end_x+1] = h_bre;
+        let h_tle = common_edge(
+            &graph,
+            already_passed,
+            matrix[top_edge_y][hor_edge_start_x - 1],
+            matrix[top_edge_y - 1][hor_edge_start_x],
+        );
+        let h_ble = common_edge(
+            &graph,
+            already_passed,
+            matrix[bottom_edge_y][hor_edge_start_x - 1],
+            matrix[bottom_edge_y + 1][hor_edge_start_x],
+        );
+        let h_tre = common_edge(
+            &graph,
+            already_passed,
+            matrix[top_edge_y][hor_edge_end_x + 1],
+            matrix[top_edge_y - 1][hor_edge_end_x],
+        );
+        let h_bre = common_edge(
+            &graph,
+            already_passed,
+            matrix[bottom_edge_y][hor_edge_end_x + 1],
+            matrix[bottom_edge_y + 1][hor_edge_end_x],
+        );
+        matrix[top_edge_y - 1][hor_edge_start_x - 1] = h_tle;
+        matrix[bottom_edge_y + 1][hor_edge_start_x - 1] = h_ble;
+        matrix[top_edge_y - 1][hor_edge_end_x + 1] = h_tre;
+        matrix[bottom_edge_y + 1][hor_edge_end_x + 1] = h_bre;
+        already_passed.extend(vec![h_tle, h_ble, h_tre, h_bre]);
 
-        let ver_edge_start_y:usize = center-radius+1;//excluding left edge
-        let ver_edge_end_y:usize = center+radius -1;//excuding right edge;
-        let left_edge_x = center-radius;
-        let right_edge_x = center+radius;
+        let ver_edge_start_y: usize = center - radius + 1; //excluding left edge
+        let ver_edge_end_y: usize = center + radius - 1; //excuding right edge;
+        let left_edge_x = center - radius;
+        let right_edge_x = center + radius;
         for y in ver_edge_start_y..=ver_edge_end_y {
-            let v = get_edge_inner_value(graph,matrix, already_passed, y,left_edge_x);
-            matrix[y][left_edge_x-1]=v;
+            let v = get_edge_inner_value(graph, matrix, already_passed, y, left_edge_x);
+            matrix[y][left_edge_x - 1] = v;
+            already_passed.push(v);
 
-            let vv = get_edge_inner_value(graph,matrix, already_passed, y,right_edge_x);
-            matrix[y][right_edge_x+1] =vv;
+            let vv = get_edge_inner_value(graph, matrix, already_passed, y, right_edge_x);
+            matrix[y][right_edge_x + 1] = vv;
+            already_passed.push(vv);
         }
-        let v_tle = common_edge(&graph, already_passed, matrix[ver_edge_start_y][left_edge_x -1], matrix[ver_edge_start_y-1][left_edge_x]);
+        let v_tle = common_edge(
+            &graph,
+            already_passed,
+            matrix[ver_edge_start_y][left_edge_x - 1],
+            matrix[ver_edge_start_y - 1][left_edge_x],
+        );
+        let v_tre = common_edge(
+            &graph,
+            already_passed,
+            matrix[ver_edge_start_y][right_edge_x + 1],
+            matrix[ver_edge_start_y - 1][right_edge_x],
+        );
+        let v_ble = common_edge(
+            &graph,
+            already_passed,
+            matrix[ver_edge_end_y][left_edge_x - 1],
+            matrix[ver_edge_end_y + 1][left_edge_x],
+        );
+        let v_bre = common_edge(
+            &graph,
+            already_passed,
+            matrix[ver_edge_end_y][right_edge_x + 1],
+            matrix[ver_edge_end_y + 1][right_edge_x],
+        );
 
-        let v_tre = common_edge(&graph, already_passed, matrix[top_edge_y][hor_edge_end_x +1], matrix[top_edge_y-1][hor_edge_end_x]);
-        let v_bre = common_edge(&graph, already_passed, matrix[ver_edge_end_y][right_edge_x +1], matrix[ver_edge_end_y+1][right_edge_x]);
-
-        matrix[top_edge_y-1][hor_edge_start_x-1] = h_tle;
-        matrix[bottom_edge_y+1][hor_edge_start_x-1] =h_ble;
-        matrix[top_edge_y-1][hor_edge_end_x+1] = h_tre;
-        matrix[bottom_edge_y+1][hor_edge_end_x+1] = h_bre;
+        matrix[ver_edge_start_y - 1][left_edge_x - 1] = v_tle;
+        matrix[ver_edge_end_y + 1][left_edge_x - 1] = v_ble;
+        matrix[ver_edge_start_y - 1][right_edge_x + 1] = v_tre;
+        matrix[ver_edge_end_y + 1][right_edge_x + 1] = v_bre;
+        already_passed.extend(vec![v_tle, v_ble, v_tre, v_bre]);
+        let tle = common_edge(&graph, &already_passed, v_tle, h_tle);
+        let tre = common_edge(&graph, &already_passed, v_tre, h_tre);
+        let ble = common_edge(&graph, &already_passed, v_ble, h_ble);
+        let bre = common_edge(&graph, &already_passed, v_bre, h_bre);
+        radius = radius + 1;
+        matrix[center - radius][center - radius] = tle;
+        matrix[center - radius][center + radius] = tre;
+        matrix[center + radius][center - radius] = ble;
+        matrix[center + radius][center + radius] = bre;
+        already_passed.extend(vec![tle, ble, tre, bre]);
     }
+}
+
+fn transpose_matrix(matrix: &[[usize; 41]; 41]) -> [[usize; 41]; 41] {
+    let mut new_matrix = [[0; 41]; 41];
+    for i in 0..matrix.len() {
+        for j in 0..matrix.len() {
+            new_matrix[j][i] = matrix[i][j];
+        }
+    }
+    new_matrix
+}
+
+fn rotate_rows(matrix: &[[usize; 41]; 41]) -> [[usize; 41]; 41] {
+    let mut new_matrix = [[0; 41]; 41];
+    for i in 0..matrix.len() {
+        for j in 0..matrix.len() {
+            new_matrix[i][j] = matrix[i][matrix.len()-1-j];
+        }
+    }
+    new_matrix
+}
+fn rotate_matrix_clockwise(matrix: &[[usize; 41]; 41]) -> [[usize; 41]; 41] {
+    rotate_rows(&transpose_matrix(&matrix))
+}
+fn find_coordinates(matrix: &[[usize; 41]; 41], v: usize) -> (usize, usize) {
+    for i in 0..matrix.len() {
+        for j in 0..matrix.len() {
+            if v == matrix[i][j] {
+                return (i, j);
+            }
+        }
+    }
+    (usize::MAX, usize::MAX) //no coordinates, error
 }
 pub fn bottom_up() {
     let graph = get_graph();
@@ -309,5 +277,24 @@ pub fn bottom_up() {
     matrix[21][19] = 171;
     matrix[21][20] = 363;
     matrix[21][21] = 1585;
-    let already_passed: Vec<usize> = vec![1575, 31, 898, 116, 246, 161, 171, 363, 1585];
+    let mut already_passed: Vec<usize> = vec![1575, 31, 898, 116, 246, 161, 171, 363, 1585];
+    ripple_fill(&graph, &mut matrix, &mut already_passed);
+   // println!("{:#?}", &matrix);
+    println!("1 = {:?}", find_coordinates(&matrix,1));
+    println!("2 = {:?}", find_coordinates(&matrix,2));
+    println!("3 = {:?}", find_coordinates(&matrix,3));
+    println!("2026 = {:?}", find_coordinates(&matrix,2026));
+    println!("*************************");
+    matrix = rotate_matrix_clockwise(&matrix);
+   // println!("{:#?}", &matrix);
+    println!("1 = {:?}", find_coordinates(&matrix,1));
+    println!("2 = {:?}", find_coordinates(&matrix,2));
+    println!("3 = {:?}", find_coordinates(&matrix,3));
+    println!("2026 = {:?}", find_coordinates(&matrix,2026));
+    println!("*************************");
+    matrix = rotate_matrix_clockwise(&matrix);
+    println!("1 = {:?}", find_coordinates(&matrix,1));
+    println!("2 = {:?}", find_coordinates(&matrix,2));
+    println!("3 = {:?}", find_coordinates(&matrix,3));
+    println!("2026 = {:?}", find_coordinates(&matrix,2026));
 }
