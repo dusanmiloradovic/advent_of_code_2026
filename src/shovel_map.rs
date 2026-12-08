@@ -2,7 +2,7 @@ use crate::shovel_map::Command::{At, Between, From};
 use crate::utils::read_file;
 use regex::Regex;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Command {
     Between(String, String, String),
     From(String, i32, i32, String),
@@ -37,10 +37,57 @@ fn parse_regex(s: &str) -> Command {
     }
     Command::Invalid
 }
-pub fn solve() {
-    let lines = read_file("day_7.txt");
-    let commands: Vec<Command> = lines.iter().map(|s| parse_regex(s)).collect();
-    for c in commands {
-        println!("{:?}", c);
+
+fn is_source(s: &str, c: &Command) -> bool {
+    match c {
+        Between(x, _, _) => x == s,
+        From(x, _, _, _) => x == s,
+        At(x, _, _) => x == s,
+        Command::Invalid => false,
     }
+}
+
+fn find_source(commands: &Vec<Command>, s: &str) -> Option<Command> {
+    commands.iter().find(|c| is_source(s, *c)).cloned()
+}
+
+fn midway(a: i32, b: i32) -> i32 {
+    if a > b {
+        a + (a - b) / 2
+    } else {
+        b + (b - a) / 2
+    }
+}
+
+fn calc(c: Command, commands: &Vec<Command>) -> (i32, i32) {
+    println!("Calculating {:?}", &c);
+    match &c {
+        At(_, y, x) => {
+            println!("{:?}, calculated={:?}", (y, x), c.clone());
+            (*y, *x)
+        }
+        From(_, y, x, source) => {
+            let (y1, x1) = calc(find_source(&commands, &source).unwrap(), &commands);
+            let ret = (y1 + y, x + x1);
+            println!("{:?}, calculated={:?}", ret, c.clone());
+            ret
+        }
+        Between(_, from, to) => {
+            let (y1, x1) = calc(find_source(&commands, &from).unwrap(), &commands);
+            let (y2, x2) = calc(find_source(&commands, &to).unwrap(), &commands);
+            let ret = (((y1 - y2) / 2).abs(), ((x1 - x2) / 2).abs());
+            println!("{:?}, calculated={:?}", ret, c.clone());
+            ret
+        }
+        Command::Invalid => (-1, -1),
+    }
+}
+
+pub fn solve() {
+    let lines = read_file("day_7_test.txt");
+    let commands: Vec<Command> = lines.iter().map(|s| parse_regex(s)).collect();
+    let start = find_source(&commands, "SHOVEL").unwrap();
+    println!("{:?}", start);
+    let calc = calc(start, &commands);
+    println!("calculated={:?}", calc);
 }
