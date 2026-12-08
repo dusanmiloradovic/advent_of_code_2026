@@ -2,7 +2,7 @@ use crate::shovel_map::Command::{At, Between, From};
 use crate::utils::read_file;
 use regex::Regex;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 enum Command {
     Between(String, String, String),
     From(String, i32, i32, String),
@@ -60,18 +60,23 @@ fn is_dest(s: &str, c: &Command) -> bool {
     }
 }
 
-fn find_dest(commands: &Vec<Command>, s: &str) -> Option<Command> {
-    commands.iter().find(|c| is_dest(s, *c)).cloned()
+fn find_dest(commands: &Vec<Command>, s: &str, passed: &mut Vec<Command>) -> Option<Command> {
+    let d = commands
+        .iter()
+        .filter(|c| !passed.contains(*c))
+        .find(|c| is_dest(s, *c))
+        .cloned();
+    if let Some(dd) = d.clone() {
+        passed.push(dd);
+    }
+    d
 }
 
 fn midway(a: i32, b: i32) -> i32 {
-    if a > b {
-        b + (a - b) / 2
-    } else {
-        a + (b - a) / 2
-    }
+    a / 2 + b / 2
 }
-fn calc(c: Command, commands: &Vec<Command>) -> (i32, i32) {
+
+fn calc(c: Command, commands: &Vec<Command>, already_passed: &mut Vec<Command>) -> (i32, i32) {
     println!("Calculating {:?}", &c);
     match &c {
         At(_, y, x) => {
@@ -82,10 +87,10 @@ fn calc(c: Command, commands: &Vec<Command>) -> (i32, i32) {
             // let (y1, x1) = calc(find_source(&commands, &source).unwrap(), &commands);
             let (y1, x1) = {
                 if let Some(v) = find_source(&commands, &source) {
-                    calc(v, &commands)
+                    already_passed.push(v.clone());
+                    calc(v, &commands, already_passed)
                 } else {
-                    let dest = find_dest(&commands, &source).unwrap();
-                    calc_from_dest(&source, dest, &commands)
+                    calc_from_dest(&source, &commands, already_passed)
                 }
             };
             let ret = (y1 + y, x + x1);
@@ -96,18 +101,18 @@ fn calc(c: Command, commands: &Vec<Command>) -> (i32, i32) {
             //let (y1, x1) = calc(find_source(&commands, &from).unwrap(), &commands);
             let (y1, x1) = {
                 if let Some(v) = find_source(&commands, &from) {
-                    calc(v, &commands)
+                    already_passed.push(v.clone());
+                    calc(v, &commands, already_passed)
                 } else {
-                    let dest = find_dest(&commands, &from).unwrap();
-                    calc_from_dest(&from, dest, &commands)
+                    calc_from_dest(&from, &commands, already_passed)
                 }
             };
             let (y2, x2) = {
                 if let Some(v) = find_source(&commands, &to) {
-                    calc(v, &commands)
+                    already_passed.push(v.clone());
+                    calc(v, &commands, already_passed)
                 } else {
-                    let dest = find_dest(&commands, &to).unwrap();
-                    calc_from_dest(&to, dest, &commands)
+                    calc_from_dest(&to, &commands, already_passed)
                 }
             };
 
@@ -120,7 +125,12 @@ fn calc(c: Command, commands: &Vec<Command>) -> (i32, i32) {
     }
 }
 
-fn calc_from_dest(dest: &str, cmd: Command, commands: &Vec<Command>, already_passed: &mut Vec<&str>) -> (i32, i32) {
+fn calc_from_dest(
+    dest: &str,
+    commands: &Vec<Command>,
+    already_passed: &mut Vec<Command>,
+) -> (i32, i32) {
+    let cmd = find_dest(&commands, dest, already_passed).unwrap();
     match &cmd {
         Between(a, b, c) => {
             let source = {
@@ -132,36 +142,32 @@ fn calc_from_dest(dest: &str, cmd: Command, commands: &Vec<Command>, already_pas
             };
             let (y1, x1) = {
                 if let Some(s) = source {
-                    calc(s,&commands)
+                    already_passed.push(s.clone());
+                    calc(s, &commands, already_passed)
                 } else {
-                    calc_from_dest(dest,cmd, &commands) // retry for the same, we need at least one more, otherwise it fails
+                    calc_from_dest(dest, &commands, already_passed) // retry for the same, we need at least one more, otherwise it fails
                 }
             };
-            let (y1, x1) = {
-                let node = {
-                    if let Some(source) = {
-                        if b == dest {
-                            find_source(&commands, &c)
-                        } else {
-                            find_source(&commands, &b)
-                        }
-                    }else {
-                        if b == dest {
-                            f
-                        }
-                    };
-                }
-                if b == dest {
-                    calc(find_source(&commands, &c).unwrap(), &commands)
+            let (y2, x2) = {
+                if let Some(s) = find_source(&commands, &a) {
+                    already_passed.push(s.clone());
+                    calc(s, &commands, already_passed)
                 } else {
-                    calc(find_source(&commands, &b).unwrap(), &commands)
+                    calc_from_dest(dest, &commands, already_passed)
                 }
             };
-            let (y2, x2) = calc(find_source(&commands, &a).unwrap(), &commands);
+
             (2 * y2 - y1, 2 * x2 - x1)
         }
         From(_, y0, x0, a0) => {
-            let (dy, dx) = calc(find_source(&commands, &a0).unwrap(), &commands);
+            let (dy, dx) = {
+                if let Some(s) = find_source(&commands, &a0) {
+                    already_passed.push(s.clone());
+                    calc(s, &commands, already_passed)
+                } else {
+                    calc_from_dest(dest, &commands, already_passed)
+                }
+            };
             (dy - y0, dx - x0)
         }
         At(_, _, _) => (-1, -1), //not supported
@@ -175,6 +181,6 @@ pub fn solve() {
     let start = find_source(&commands, "X").unwrap();
     // println!("{}", midway(456,464));
     // println!("{:?}", start);
-    let calc = calc(start, &commands);
+    let calc = calc(start, &commands, &mut vec![]);
     println!("calculated={:?}", calc);
 }
