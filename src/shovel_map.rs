@@ -1,9 +1,9 @@
 use crate::shovel_map::Command::{At, Between, From};
 use crate::utils::read_file;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Command {
     Between(String, String, String),
     From(String, i32, i32, String),
@@ -73,12 +73,29 @@ fn find_dest(commands: &Vec<Command>, s: &str, passed: &mut Vec<Command>) -> Opt
     d
 }
 
+fn find_all_dest(commands: &Vec<Command>, s: &str) -> Vec<Command> {
+    commands
+        .iter()
+        .filter(|c| is_dest(s, *c))
+        .cloned()
+        .collect()
+}
+
 fn midway(a: i32, b: i32) -> i32 {
     a / 2 + b / 2
 }
 
 fn middle_value(v0: (i32, i32), v1: (i32, i32)) -> (i32, i32) {
     (midway(v0.0, v1.0), midway(v0.1, v1.1))
+}
+
+fn get_sources(c: &Command) -> Vec<String> {
+    match c {
+        Between(a, b, c) => vec![a.clone(), b.clone(), c.clone()],
+        From(a, _, _, b) => vec![a.clone(), b.clone()],
+        At(a, _, _) => vec![a.clone()],
+        Command::Invalid => vec![],
+    }
 }
 
 fn calc(c: Command, commands: &Vec<Command>, already_passed: &mut Vec<Command>) -> (i32, i32) {
@@ -278,37 +295,58 @@ fn calc_coor_val(
     }
 }
 
-pub fn iterate_over_vec(vec: &Vec<Command>, key: &str) -> (i32, i32) {
-    let mut cache: HashMap<String, (i32, i32)> = HashMap::new();
+pub fn iterate_over_vec(
+    vec: &Vec<Command>,
+    _cache: &HashMap<String, (i32, i32)>,
+    key: &str,
+) -> (i32, i32) {
+    let mut cache: HashMap<String, (i32, i32)> = _cache.clone();
     let mut new_vec: Vec<Command> = Vec::new();
+    println!("iterating over vec of len {}", vec.len());
+    if vec.len() == 482 {
+        println!("{:?}", vec);
+        panic!("Not working")
+    }
     for v in vec {
         match v {
             Between(a, b, c) => {
-                if let Some((y_c_val, x_c_val)) = cache.get(c)
-                    && let Some((y_b_val, x_b_val)) = cache.get(b)
+                let cache_a = cache.get(a);
+                let cache_b = cache.get(b);
+                let cache_c = cache.get(c);
+                if let Some((y_c_val, x_c_val)) = cache_c
+                    && let Some((y_b_val, x_b_val)) = cache_b
                 {
                     let v = (y_c_val / 2 + y_b_val / 2, x_c_val / 2 + x_b_val / 2);
                     cache.insert(a.clone(), v);
-                } else if let Some((y_a_val, x_a_val)) = cache.get(a)
-                    && let Some((y_b_val, x_b_val)) = cache.get(b)
+                } else if let Some((y_a_val, x_a_val)) = cache_a
+                    && let Some((y_b_val, x_b_val)) = cache_b
                 {
                     let v = (2 * y_a_val - y_b_val, 2 * x_a_val - x_b_val);
                     cache.insert(c.clone(), v);
-                } else if let Some((y_a_val, x_a_val)) = cache.get(a)
-                    && let Some((y_c_val, x_c_val)) = cache.get(c)
+                } else if let Some((y_a_val, x_a_val)) = cache_a
+                    && let Some((y_c_val, x_c_val)) = cache_c
                 {
                     let v = (2 * y_a_val - y_c_val, 2 * x_a_val - x_c_val);
                     cache.insert(c.clone(), v);
                 } else {
+                    if let Some(_a) = cache_a {
+                        println!("Only a is found {:?}", a);
+                    }
+                    if let Some(_b) = cache_b {
+                        println!("Only b is found {:?}", b);
+                    }
+                    if let Some(_c) = cache_c {
+                        println!("Only a is found {:?}", c);
+                    }
                     new_vec.push(v.clone());
                 }
             }
             From(a, y, x, b) => {
                 if let Some((ay, ax)) = cache.get(a) {
-                    let v = (ay + y, ax + x);
+                    let v = (*ay + *y, *ax + *x);
                     cache.insert(b.clone(), v);
                 } else if let Some((by, bx)) = cache.get(b) {
-                    let v = (by - y, bx - x);
+                    let v = (*by - *y, *bx - *x);
                     cache.insert(a.clone(), v);
                 } else {
                     new_vec.push(v.clone());
@@ -320,7 +358,42 @@ pub fn iterate_over_vec(vec: &Vec<Command>, key: &str) -> (i32, i32) {
             Command::Invalid => {}
         }
     }
-    (-1, -2)
+
+    if let Some(k) = cache.get(key) {
+        return k.clone();
+    } else if new_vec.is_empty() {
+        println!("Didn't find it ");
+        panic!("boom");
+    } else {
+        return iterate_over_vec(&mut new_vec, &cache, key);
+    }
+}
+
+fn build_graph(start: &str, commands: &Vec<Command>) -> HashMap<String, HashSet<Command>> {
+    let mut ret = HashMap::new();
+    let mut passed: Vec<String> = Vec::new();
+    let mut bfs: VecDeque<String> = VecDeque::new();
+    let start = find_source(&commands, "X").unwrap();
+    bfs.push_back("X".to_string());
+    while !bfs.is_empty() {
+        let curr = bfs.pop_front().unwrap();
+        if passed.contains(&curr) {
+            continue;
+        }
+        passed.push(curr.clone());
+        let mut s: HashSet<Command> = HashSet::new();
+        if let Some(v) = find_source(commands, &curr) {
+            s.insert(v);
+        }
+        let vv = find_all_dest(commands, &curr);
+        s.extend(vv);
+        ret.insert(curr, s.clone());
+        for _s in s {
+            let sources = get_sources(&_s);
+            bfs.extend(sources);
+        }
+    }
+    ret
 }
 pub fn solve() {
     let lines = read_file("day_7.txt");
@@ -334,5 +407,10 @@ pub fn solve() {
     //println!("{:#?}", commands);
     //let calc = calc(start.clone(), &commands, &mut vec![start]);
     //println!("calculated={:?}", calc);
-    println!("{:?}", calc_coor_val("X", &commands, &mut vec![]));
+    //println!("{:?}", calc_coor_val("X", &commands, &mut vec![]))
+
+    //let x = iterate_over_vec(&commands, &HashMap::new(), "X");
+   // println!("Got the coordinates {:?}", x);
+    let graph = build_graph(&"X",&commands);
+    println!("{:?}", graph);
 }
