@@ -1,6 +1,7 @@
 use crate::shovel_map::Command::{At, Between, From};
 use crate::utils::read_file;
 use regex::Regex;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Command {
@@ -74,6 +75,10 @@ fn find_dest(commands: &Vec<Command>, s: &str, passed: &mut Vec<Command>) -> Opt
 
 fn midway(a: i32, b: i32) -> i32 {
     a / 2 + b / 2
+}
+
+fn middle_value(v0: (i32, i32), v1: (i32, i32)) -> (i32, i32) {
+    (midway(v0.0, v1.0), midway(v0.1, v1.1))
 }
 
 fn calc(c: Command, commands: &Vec<Command>, already_passed: &mut Vec<Command>) -> (i32, i32) {
@@ -175,12 +180,159 @@ fn calc_from_dest(
     }
 }
 
+fn filter_dangling(commands: Vec<Command>) -> Vec<Command> {
+    let mut ret = Vec::new();
+    let mut sources: Vec<String> = Vec::new();
+    let mut destinations: Vec<String> = Vec::new();
+    for c in &commands {
+        match c {
+            Between(s, d1, d2) => {
+                sources.push(s.clone());
+                destinations.push(d1.clone());
+                destinations.push(d2.clone());
+            }
+            From(s, _, _, d) => {
+                sources.push(s.clone());
+                destinations.push(d.clone());
+            }
+            At(s, _, _) => {
+                sources.push(s.clone());
+            }
+            Command::Invalid => {}
+        }
+    }
+    for c in &commands {
+        match c {
+            Between(s, d1, d2) => {
+                if (sources.contains(&d1)
+                    || destinations.iter().filter(|d| *d == d1).take(2).count() > 1)
+                    && (sources.contains(&d2)
+                        || destinations.iter().filter(|d| *d == d2).take(2).count() > 1)
+                {
+                    ret.push(c.clone());
+                }
+            }
+            From(s, _, _, _d) => {
+                if sources.contains(&_d)
+                    || destinations.iter().filter(|d| *d == _d).take(2).count() > 1
+                {
+                    ret.push(c.clone())
+                }
+            }
+            _ => {
+                ret.push(c.clone());
+            }
+        }
+    }
+    ret
+}
+
+fn calc_coor_val(
+    v: &str,
+    commands: &Vec<Command>,
+    already_passed: &mut Vec<Command>,
+) -> (i32, i32) {
+    if let Some(c) = find_source(commands, v) {
+        already_passed.push(c.clone());
+        match c {
+            Between(_, b, c) => middle_value(
+                calc_coor_val(&b, commands, already_passed),
+                calc_coor_val(&c, commands, already_passed),
+            ),
+            From(_, y, x, a) => {
+                let (y1, x1) = calc_coor_val(&a, commands, already_passed);
+                (y1 + y, x1 + x)
+            }
+            At(_, y, x) => (y, x),
+            Command::Invalid => (-1, -1),
+        }
+    } else {
+        let cc = find_dest(commands, v, already_passed);
+        if let Some(_c) = cc {
+            match _c {
+                Between(a, b, c) => {
+                    let (y0, x0) = calc_coor_val(&a, commands, already_passed);
+                    if (v == b) {
+                        // c = a/2 + b/2
+                        // b = 2 c-a
+                        let (y1, x1) = calc_coor_val(&c, commands, already_passed); //c
+                        (2 * y1 - y0, 2 * x1 - x0)
+                    } else {
+                        let (y1, x1) = calc_coor_val(&b, commands, already_passed); //b
+                        (2 * y1 - y0, 2 * x1 - x0)
+                    }
+                }
+                From(a, y, x, b) => {
+                    let (y0, x0) = calc_coor_val(&a, commands, already_passed);
+                    (y - y0, x - x0)
+                }
+                _ => {
+                    println!("shouldn't be here {:?} ", _c);
+                    panic!("shouldn't happen");
+                }
+            }
+        } else {
+            println!("Couldn't find anything for {}", v);
+            panic!("shouldn't happen");
+        }
+    }
+}
+
+pub fn iterate_over_vec(vec: &Vec<Command>, key: &str) -> (i32, i32) {
+    let mut cache: HashMap<String, (i32, i32)> = HashMap::new();
+    let mut new_vec: Vec<Command> = Vec::new();
+    for v in vec {
+        match v {
+            Between(a, b, c) => {
+                if let Some((y_c_val, x_c_val)) = cache.get(c)
+                    && let Some((y_b_val, x_b_val)) = cache.get(b)
+                {
+                    let v = (y_c_val / 2 + y_b_val / 2, x_c_val / 2 + x_b_val / 2);
+                    cache.insert(a.clone(), v);
+                } else if let Some((y_a_val, x_a_val)) = cache.get(a)
+                    && let Some((y_b_val, x_b_val)) = cache.get(b)
+                {
+                    let v = (2 * y_a_val - y_b_val, 2 * x_a_val - x_b_val);
+                    cache.insert(c.clone(), v);
+                } else if let Some((y_a_val, x_a_val)) = cache.get(a)
+                    && let Some((y_c_val, x_c_val)) = cache.get(c)
+                {
+                    let v = (2 * y_a_val - y_c_val, 2 * x_a_val - x_c_val);
+                    cache.insert(c.clone(), v);
+                } else {
+                    new_vec.push(v.clone());
+                }
+            }
+            From(a, y, x, b) => {
+                if let Some((ay, ax)) = cache.get(a) {
+                    let v = (ay + y, ax + x);
+                    cache.insert(b.clone(), v);
+                } else if let Some((by, bx)) = cache.get(b) {
+                    let v = (by - y, bx - x);
+                    cache.insert(a.clone(), v);
+                } else {
+                    new_vec.push(v.clone());
+                }
+            }
+            At(a, y, x) => {
+                cache.insert(a.clone(), (*y, *x));
+            }
+            Command::Invalid => {}
+        }
+    }
+    (-1, -2)
+}
 pub fn solve() {
     let lines = read_file("day_7.txt");
-    let commands: Vec<Command> = lines.iter().map(|s| parse_regex(s)).collect();
+    let _commands: Vec<Command> = lines.iter().map(|s| parse_regex(s)).collect();
+    let l = &_commands.len();
+    let commands = filter_dangling(_commands);
+    println!("{}->{}", l, commands.len());
     let start = find_source(&commands, "X").unwrap();
     // println!("{}", midway(456,464));
     // println!("{:?}", start);
-    let calc = calc(start, &commands, &mut vec![]);
-    println!("calculated={:?}", calc);
+    //println!("{:#?}", commands);
+    //let calc = calc(start.clone(), &commands, &mut vec![start]);
+    //println!("calculated={:?}", calc);
+    println!("{:?}", calc_coor_val("X", &commands, &mut vec![]));
 }
