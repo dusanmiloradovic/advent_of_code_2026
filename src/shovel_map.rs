@@ -1,6 +1,7 @@
 use crate::shovel_map::Command::{At, Between, From};
-use crate::utils::{lcm, read_file};
+use crate::utils::read_file;
 use regex::Regex;
+use std::cmp::PartialEq;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -48,7 +49,7 @@ fn is_source(s: &str, c: &Command) -> bool {
     }
 }
 
-fn find_source(commands: &Vec<Command>, s: &str) -> Option<Command> {
+fn find_source(commands: &HashSet<Command>, s: &str) -> Option<Command> {
     // println!("Finding source for {}", s);
     commands.iter().find(|c| is_source(s, *c)).cloned()
 }
@@ -74,7 +75,7 @@ fn find_dest(commands: &Vec<Command>, s: &str, passed: &mut Vec<Command>) -> Opt
     d
 }
 
-fn find_all_dest(commands: &Vec<Command>, s: &str) -> Vec<Command> {
+fn find_all_dest(commands: &HashSet<Command>, s: &str) -> Vec<Command> {
     //println!("Finding dest for {}", s);
     commands
         .iter()
@@ -100,209 +101,11 @@ fn get_sources(c: &Command) -> Vec<String> {
     }
 }
 
-fn calc(c: Command, commands: &Vec<Command>, already_passed: &mut Vec<Command>) -> (i128, i128) {
-    println!("Calculating {:?}", &c);
-    match &c {
-        At(_, y, x) => {
-            println!("{:?}, calculated={:?}", (y, x), c.clone());
-            (*y, *x)
-        }
-        From(_, y, x, source) => {
-            // let (y1, x1) = calc(find_source(&commands, &source).unwrap(), &commands);
-            let (y1, x1) = {
-                if let Some(v) = find_source(&commands, &source) {
-                    already_passed.push(v.clone());
-                    calc(v, &commands, already_passed)
-                } else {
-                    calc_from_dest(&source, &commands, already_passed)
-                }
-            };
-            let ret = (y1 + y, x + x1);
-            println!("{:?}, calculated={:?}", ret, c.clone());
-            ret
-        }
-        Between(_, from, to) => {
-            //let (y1, x1) = calc(find_source(&commands, &from).unwrap(), &commands);
-            let (y1, x1) = {
-                if let Some(v) = find_source(&commands, &from) {
-                    already_passed.push(v.clone());
-                    calc(v, &commands, already_passed)
-                } else {
-                    calc_from_dest(&from, &commands, already_passed)
-                }
-            };
-            let (y2, x2) = {
-                if let Some(v) = find_source(&commands, &to) {
-                    already_passed.push(v.clone());
-                    calc(v, &commands, already_passed)
-                } else {
-                    calc_from_dest(&to, &commands, already_passed)
-                }
-            };
-
-            //  let (y2, x2) = calc(find_source(&commands, &to).unwrap(), &commands);
-            let ret = (midway(y1, y2), midway(x1, x2));
-            println!("{:?}, calculated={:?}", ret, c.clone());
-            ret
-        }
-        Command::Invalid => (-1, -1),
-    }
-}
-
-fn calc_from_dest(
-    dest: &str,
-    commands: &Vec<Command>,
-    already_passed: &mut Vec<Command>,
-) -> (i128, i128) {
-    let cmd = find_dest(&commands, dest, already_passed).unwrap();
-    match &cmd {
-        Between(a, b, c) => {
-            let source = {
-                if b == dest {
-                    find_source(&commands, &c)
-                } else {
-                    find_source(&commands, &b)
-                }
-            };
-            let (y1, x1) = {
-                if let Some(s) = source {
-                    already_passed.push(s.clone());
-                    calc(s, &commands, already_passed)
-                } else {
-                    calc_from_dest(dest, &commands, already_passed) // retry for the same, we need at least one more, otherwise it fails
-                }
-            };
-            let (y2, x2) = {
-                if let Some(s) = find_source(&commands, &a) {
-                    already_passed.push(s.clone());
-                    calc(s, &commands, already_passed)
-                } else {
-                    calc_from_dest(dest, &commands, already_passed)
-                }
-            };
-
-            (2 * y2 - y1, 2 * x2 - x1)
-        }
-        From(_, y0, x0, a0) => {
-            let (dy, dx) = {
-                if let Some(s) = find_source(&commands, &a0) {
-                    already_passed.push(s.clone());
-                    calc(s, &commands, already_passed)
-                } else {
-                    calc_from_dest(dest, &commands, already_passed)
-                }
-            };
-            (dy - y0, dx - x0)
-        }
-        At(_, _, _) => (-1, -1), //not supported
-        Command::Invalid => (-1, -1),
-    }
-}
-
-fn filter_dangling(commands: Vec<Command>) -> Vec<Command> {
-    let mut ret = Vec::new();
-    let mut sources: Vec<String> = Vec::new();
-    let mut destinations: Vec<String> = Vec::new();
-    for c in &commands {
-        match c {
-            Between(s, d1, d2) => {
-                sources.push(s.clone());
-                destinations.push(d1.clone());
-                destinations.push(d2.clone());
-            }
-            From(s, _, _, d) => {
-                sources.push(s.clone());
-                destinations.push(d.clone());
-            }
-            At(s, _, _) => {
-                sources.push(s.clone());
-            }
-            Command::Invalid => {}
-        }
-    }
-    for c in &commands {
-        match c {
-            Between(s, d1, d2) => {
-                if (sources.contains(&d1)
-                    || destinations.iter().filter(|d| *d == d1).take(2).count() > 1)
-                    && (sources.contains(&d2)
-                        || destinations.iter().filter(|d| *d == d2).take(2).count() > 1)
-                {
-                    ret.push(c.clone());
-                }
-            }
-            From(s, _, _, _d) => {
-                if sources.contains(&_d)
-                    || destinations.iter().filter(|d| *d == _d).take(2).count() > 1
-                {
-                    ret.push(c.clone())
-                }
-            }
-            _ => {
-                ret.push(c.clone());
-            }
-        }
-    }
-    ret
-}
-
-fn calc_coor_val(
-    v: &str,
-    commands: &Vec<Command>,
-    already_passed: &mut Vec<Command>,
-) -> (i128, i128) {
-    if let Some(c) = find_source(commands, v) {
-        already_passed.push(c.clone());
-        match c {
-            Between(_, b, c) => middle_value(
-                calc_coor_val(&b, commands, already_passed),
-                calc_coor_val(&c, commands, already_passed),
-            ),
-            From(_, y, x, a) => {
-                let (y1, x1) = calc_coor_val(&a, commands, already_passed);
-                (y1 + y, x1 + x)
-            }
-            At(_, y, x) => (y, x),
-            Command::Invalid => (-1, -1),
-        }
-    } else {
-        let cc = find_dest(commands, v, already_passed);
-        if let Some(_c) = cc {
-            match _c {
-                Between(a, b, c) => {
-                    let (y0, x0) = calc_coor_val(&a, commands, already_passed);
-                    if (v == b) {
-                        // c = a/2 + b/2
-                        // b = 2 c-a
-                        let (y1, x1) = calc_coor_val(&c, commands, already_passed); //c
-                        (2 * y1 - y0, 2 * x1 - x0)
-                    } else {
-                        let (y1, x1) = calc_coor_val(&b, commands, already_passed); //b
-                        (2 * y1 - y0, 2 * x1 - x0)
-                    }
-                }
-                From(a, y, x, b) => {
-                    let (y0, x0) = calc_coor_val(&a, commands, already_passed);
-                    (y - y0, x - x0)
-                }
-                _ => {
-                    println!("shouldn't be here {:?} ", _c);
-                    panic!("shouldn't happen");
-                }
-            }
-        } else {
-            println!("Couldn't find anything for {}", v);
-            panic!("shouldn't happen");
-        }
-    }
-}
-
-fn build_graph(start: &str, commands: &Vec<Command>) -> HashMap<String, HashSet<Command>> {
+fn build_graph(start: &str, commands: &HashSet<Command>) -> HashMap<String, HashSet<Command>> {
     let mut ret = HashMap::new();
     let mut passed: Vec<String> = Vec::new();
     let mut bfs: VecDeque<String> = VecDeque::new();
-    let start = find_source(&commands, "X").unwrap();
-    bfs.push_back("X".to_string());
+    bfs.push_back(start.to_string());
     while !bfs.is_empty() {
         let curr = bfs.pop_front().unwrap();
         if passed.contains(&curr) {
@@ -310,9 +113,8 @@ fn build_graph(start: &str, commands: &Vec<Command>) -> HashMap<String, HashSet<
         }
         passed.push(curr.clone());
         let mut s: HashSet<Command> = HashSet::new();
-        if let Some(v) = find_source(commands, &curr) {
-            s.insert(v);
-        }
+        // a variable can be the subject of several commands: take all of them
+        s.extend(commands.iter().filter(|c| is_source(&curr, c)).cloned());
         let vv = find_all_dest(commands, &curr);
         s.extend(vv);
         ret.insert(curr, s.clone());
@@ -380,6 +182,12 @@ impl MatrixElement {
             MatrixElement::Coordinate((x, y)) => x.abs() < EPSILON && y.abs() < EPSILON,
         }
     }
+    fn to_str(&self) -> String {
+        match &self {
+            MatrixElement::Koef(x) => x.to_string(),
+            MatrixElement::Coordinate((y, x)) => format!("({},{})", y.to_string(), x.to_string()),
+        }
+    }
     fn mul(&self, koef: f64) -> Self {
         match &self {
             MatrixElement::Koef(k) => {
@@ -396,6 +204,13 @@ impl MatrixElement {
                     MatrixElement::Coordinate((y * koef, x * koef))
                 }
             }
+        }
+    }
+
+    fn koef_value(&self) -> f64 {
+        match &self {
+            MatrixElement::Koef(x) => *x,
+            MatrixElement::Coordinate(_) => panic!("Invalid case"),
         }
     }
 
@@ -433,9 +248,46 @@ impl MatrixElement {
     }
 }
 
+impl PartialEq for MatrixElement {
+    fn eq(&self, other: &Self) -> bool {
+        match &self {
+            MatrixElement::Koef(x) => match other {
+                MatrixElement::Koef(y) => x == y,
+                MatrixElement::Coordinate(_) => false,
+            },
+            MatrixElement::Coordinate((y, x)) => match other {
+                MatrixElement::Koef(_) => false,
+                MatrixElement::Coordinate((y1, x1)) => y1 == y && x1 == x,
+            },
+        }
+    }
+}
 
+fn debug_row(row: &Vec<MatrixElement>, reverse_lookup: &HashMap<usize, String>) {
+    let mut first_col = true;
+    for i in 0..row.len() - 1 {
+        if row[i] == MatrixElement::Koef(0f64) {
+            continue;
+        }
+        let var_name = &reverse_lookup[&i];
+        if first_col {
+            first_col = false;
+            print!("{}*{} ", row[i].to_str() ,var_name);
+        } else {
+            print!("+{}*{} ", row[i].to_str() ,var_name);
+        }
+    }
+    println!(" = {}", row[row.len() - 1].to_str());
+}
+fn debug_matrix(mat: &Vec<Vec<MatrixElement>>, reverse_lookup: &HashMap<usize, String>) {
+    for i in 0..mat.len() {
+        let row = &mat[i];
+        debug_row(row, reverse_lookup);
+    }
+    println!("********************************************************************");
+}
 
-fn prepare_matrix(commands: &Vec<Command>, size: usize) {
+fn prepare_matrix(commands: &Vec<Command>, size: usize) -> HashMap<String, (f64, f64)> {
     let mut lookup: HashMap<String, usize> = HashMap::new();
     let mut reverse_lookup: HashMap<usize, String> = HashMap::new();
     let mut matrix: Vec<Vec<MatrixElement>> =
@@ -460,46 +312,98 @@ fn prepare_matrix(commands: &Vec<Command>, size: usize) {
             From(a, y, x, b) => {
                 let a_coor = get_var(a, &mut lookup, &mut reverse_lookup, &mut counter);
                 let b_coor = get_var(b, &mut lookup, &mut reverse_lookup, &mut counter);
-                row[a_coor] = MatrixElement::Koef(-1f64);
-                row[b_coor] = MatrixElement::Koef(1f64);
+                row[a_coor] = MatrixElement::Koef(1f64);
+                row[b_coor] = MatrixElement::Koef(-1f64);
                 row[size] = MatrixElement::Coordinate((*y as f64, *x as f64));
-                // a + (y,x) = b => -a + b = (y,x)
+                // "a is y,x from b": a = b + (y,x) => a - b = (y,x)
             }
             At(a, y, x) => {
                 let a_coor = get_var(a, &mut lookup, &mut reverse_lookup, &mut counter);
                 row[a_coor] = MatrixElement::Koef(1f64);
                 row[size] = MatrixElement::Coordinate((*y as f64, *x as f64));
             }
-            Command::Invalid => {}
+            Command::Invalid => {
+                row[size] = MatrixElement::Coordinate((0f64, 0f64));
+            }
         }
         command_counter = command_counter + 1;
     }
-    for i in 0..size{
-        let a_row = &matrix[i];
-        if !a_row[i].is_zero(){
-           continue;
+
+    // Gauss-Jordan elimination with partial pivoting, done on the current matrix
+    let rows = matrix.len();
+    let mut solved: HashMap<String, (f64, f64)> = HashMap::new();
+    let mut pivot_row = 0usize;
+    let mut pivot_cols: Vec<usize> = Vec::new();
+    for col in 0..size {
+        if pivot_row >= rows {
+            break;
         }
-        //row swapping (m x n+1 matrix, m>n more commands than variables)
-        for j in i..commands.len(){
-            let b_row = &matrix[j];
-            if !b_row[i].is_zero(){
-                matrix.swap(i,j);
-                break;
+        // pick the row with the largest |coefficient| in this column
+        let best = (pivot_row..rows)
+            .max_by(|&a, &b| {
+                matrix[a][col]
+                    .koef_value()
+                    .abs()
+                    .partial_cmp(&matrix[b][col].koef_value().abs())
+                    .unwrap()
+            })
+            .unwrap();
+        if matrix[best][col].is_zero() {
+            continue; // no pivot in this column: variable is undetermined
+        }
+        matrix.swap(pivot_row, best);
+
+        // normalize the pivot row so the pivot becomes 1
+        let inv = 1f64 / matrix[pivot_row][col].koef_value();
+        for l in col..=size {
+            matrix[pivot_row][l] = matrix[pivot_row][l].mul(inv);
+        }
+        matrix[pivot_row][col] = MatrixElement::Koef(1f64);
+
+        // eliminate this column from every other row: r_j -= a_jc * r_pivot
+        let p_row = matrix[pivot_row].clone();
+        for j in 0..rows {
+            if j == pivot_row || matrix[j][col].is_zero() {
+                continue;
             }
+            let f = matrix[j][col].koef_value();
+            for l in col..=size {
+                matrix[j][l] = matrix[j][l].add(&p_row[l].mul(-f));
+            }
+            matrix[j][col] = MatrixElement::Koef(0f64);
+        }
+        pivot_cols.push(col);
+        pivot_row += 1;
+    }
+
+    // remaining rows must be 0 = 0, otherwise the system is inconsistent
+    for j in pivot_row..rows {
+        if !matrix[j][size].is_zero() {
+            println!("Inconsistent row: {}", matrix[j][size].to_str());
         }
     }
-    println!("{:?}", matrix);
-    // println!("{:?}", results);
 
+    for (r, &col) in pivot_cols.iter().enumerate() {
+        // a pivot row is a solution only if no free variable remains in it
+        let free = (col + 1..size).any(|l| !matrix[r][l].is_zero());
+        if free {
+            continue;
+        }
+        if let MatrixElement::Coordinate(v) = matrix[r][size] {
+            solved.insert(reverse_lookup[&col].clone(), v);
+        }
+    }
+    solved
 }
+
 pub fn solve() {
     let lines = read_file("day_7.txt");
-    let _commands: Vec<Command> = lines.iter().map(|s| parse_regex(s)).collect();
+    let _commands: HashSet<Command> = lines.iter().map(|s| parse_regex(s)).collect();
     let l = &_commands.len();
     // let commands = filter_dangling(_commands);
     let commands = _commands;
     println!("{}->{}", l, commands.len());
-    let start = find_source(&commands, "X").unwrap();
+    let target = "X";
     // println!("{}", midway(456,464));
     // println!("{:?}", start);
     //println!("{:#?}", commands);
@@ -509,13 +413,23 @@ pub fn solve() {
 
     //  let x = iterate_over_vec(&commands, &HashMap::new(), "X");
     // println!("Got the coordinates {:?}", x);
-    let graph = build_graph(&"X", &commands);
+    let graph = build_graph(target, &commands);
     let mut filtered: Vec<Command> = Vec::new();
     for g in graph.values().clone() {
         filtered.extend(g.clone());
     }
     //  let x = iterate_over_vec(&filtered, &HashMap::new(), "X");
     // println!("Got the coordinates {:?}", x);
-   // println!("{:?}", count_variables(&filtered));
-    prepare_matrix(&filtered, count_variables(&filtered));
+    // println!("{:?}", count_variables(&filtered));
+    // the same command is collected once per variable it touches: dedupe
+    let filtered: Vec<Command> = filtered
+        .into_iter()
+        .collect::<HashSet<Command>>()
+        .into_iter()
+        .collect();
+    let solved = prepare_matrix(&filtered, count_variables(&filtered));
+    match solved.get(target) {
+        Some((y, x)) => println!("{} = {},{}", target, y.round(), x.round()),
+        None => println!("{} could not be determined", target),
+    }
 }
