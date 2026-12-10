@@ -297,80 +297,6 @@ fn calc_coor_val(
     }
 }
 
-pub fn iterate_over_vec(
-    vec: &Vec<Command>,
-    _cache: &HashMap<String, (i128, i128)>,
-    key: &str,
-) -> (i128, i128) {
-    let mut cache: HashMap<String, (i128, i128)> = _cache.clone();
-    let mut new_vec: Vec<Command> = Vec::new();
-    println!("iterating over vec of len {}", vec.len());
-    if vec.len() == 52 {
-        println!("{:?}", vec);
-        panic!("Not working")
-    }
-    for v in vec {
-        match v {
-            Between(a, b, c) => {
-                let cache_a = cache.get(a);
-                let cache_b = cache.get(b);
-                let cache_c = cache.get(c);
-                if let Some((y_c_val, x_c_val)) = cache_c
-                    && let Some((y_b_val, x_b_val)) = cache_b
-                {
-                    let v = (y_c_val / 2 + y_b_val / 2, x_c_val / 2 + x_b_val / 2);
-                    cache.insert(a.clone(), v);
-                } else if let Some((y_a_val, x_a_val)) = cache_a
-                    && let Some((y_b_val, x_b_val)) = cache_b
-                {
-                    let v = (2 * y_a_val - y_b_val, 2 * x_a_val - x_b_val);
-                    cache.insert(c.clone(), v);
-                } else if let Some((y_a_val, x_a_val)) = cache_a
-                    && let Some((y_c_val, x_c_val)) = cache_c
-                {
-                    let v = (2 * y_a_val - y_c_val, 2 * x_a_val - x_c_val);
-                    cache.insert(c.clone(), v);
-                } else {
-                    if let Some(_a) = cache_a {
-                        println!("Only a is found {:?}", a);
-                    }
-                    if let Some(_b) = cache_b {
-                        println!("Only b is found {:?}", b);
-                    }
-                    if let Some(_c) = cache_c {
-                        println!("Only a is found {:?}", c);
-                    }
-                    new_vec.push(v.clone());
-                }
-            }
-            From(a, y, x, b) => {
-                if let Some((ay, ax)) = cache.get(a) {
-                    let v = (*ay + *y, *ax + *x);
-                    cache.insert(b.clone(), v);
-                } else if let Some((by, bx)) = cache.get(b) {
-                    let v = (*by - *y, *bx - *x);
-                    cache.insert(a.clone(), v);
-                } else {
-                    new_vec.push(v.clone());
-                }
-            }
-            At(a, y, x) => {
-                cache.insert(a.clone(), (*y, *x));
-            }
-            Command::Invalid => {}
-        }
-    }
-
-    if let Some(k) = cache.get(key) {
-        return k.clone();
-    } else if new_vec.is_empty() {
-        println!("Didn't find it ");
-        panic!("boom");
-    } else {
-        return iterate_over_vec(&mut new_vec, &cache, key);
-    }
-}
-
 fn build_graph(start: &str, commands: &Vec<Command>) -> HashMap<String, HashSet<Command>> {
     let mut ret = HashMap::new();
     let mut passed: Vec<String> = Vec::new();
@@ -440,15 +366,84 @@ fn get_var(
     }
 }
 
+#[derive(Clone, Debug)]
+enum MatrixElement {
+    Koef(f64),
+    Coordinate((f64, f64)),
+}
+const EPSILON: f64 = f64::EPSILON * 10000f64; //still miniscule
+
+impl MatrixElement {
+    fn is_zero(&self) -> bool {
+        match &self {
+            MatrixElement::Koef(x) => x.abs() < EPSILON,
+            MatrixElement::Coordinate((x, y)) => x.abs() < EPSILON && y.abs() < EPSILON,
+        }
+    }
+    fn mul(&self, koef: f64) -> Self {
+        match &self {
+            MatrixElement::Koef(k) => {
+                if self.is_zero() {
+                    MatrixElement::Koef(0f64) //rounding error propagates
+                } else {
+                    MatrixElement::Koef(k * koef)
+                }
+            }
+            MatrixElement::Coordinate((y, x)) => {
+                if self.is_zero() {
+                    MatrixElement::Coordinate((0f64, 0f64))
+                } else {
+                    MatrixElement::Coordinate((y * koef, x * koef))
+                }
+            }
+        }
+    }
+
+    fn koef(&self, another: &MatrixElement) -> f64 {
+        match &self {
+            MatrixElement::Koef(x) => match another {
+                MatrixElement::Koef(y) => *x / *y,
+                MatrixElement::Coordinate(_) => {
+                    panic!("invalid case");
+                }
+            },
+            MatrixElement::Coordinate(_) => {
+                panic!("Invalid case");
+            }
+        }
+    }
+
+    fn add(&self, another: &MatrixElement) -> Self {
+        match &self {
+            MatrixElement::Koef(x) => match another {
+                MatrixElement::Koef(y) => MatrixElement::Koef(x + y),
+                MatrixElement::Coordinate(_) => {
+                    panic!("Invalid case");
+                }
+            },
+            MatrixElement::Coordinate((y, x)) => match another {
+                MatrixElement::Koef(_) => {
+                    panic!("Invalid case");
+                }
+                MatrixElement::Coordinate((yprim, xprim)) => {
+                    MatrixElement::Coordinate((y + yprim, x + xprim))
+                }
+            },
+        }
+    }
+}
+
+
+
 fn prepare_matrix(commands: &Vec<Command>, size: usize) {
     let mut lookup: HashMap<String, usize> = HashMap::new();
     let mut reverse_lookup: HashMap<usize, String> = HashMap::new();
-    let mut var_counter = 0usize;
-    let mut matrix = vec![vec![0i128; size]; commands.len()];
-    let mut results = vec![(0i128, 0i128); commands.len()];
+    let mut matrix: Vec<Vec<MatrixElement>> =
+        vec![vec![MatrixElement::Koef(0f64); size + 1]; commands.len()]; //+1 extended gauss matrix, store the results
+    //let mut results = vec![(0i128, 0i128); commands.len()];
     let mut counter: usize = usize::MAX;
     let mut command_counter = 0usize;
-    let mut solved_vals: HashMap<usize, (i128, i128)> = HashMap::new();
+    // let mut solved_vals: HashMap<usize, (i128, i128)> = HashMap::new();
     for c in commands {
         let row = &mut matrix[command_counter];
         match c {
@@ -456,98 +451,46 @@ fn prepare_matrix(commands: &Vec<Command>, size: usize) {
                 let a_coor = get_var(a, &mut lookup, &mut reverse_lookup, &mut counter);
                 let b_coor = get_var(b, &mut lookup, &mut reverse_lookup, &mut counter);
                 let c_coor = get_var(c, &mut lookup, &mut reverse_lookup, &mut counter);
-                row[a_coor] = -2;
-                row[b_coor] = 1;
-                row[c_coor] = 1;
+                row[a_coor] = MatrixElement::Koef(-2f64);
+                row[b_coor] = MatrixElement::Koef(1f64);
+                row[c_coor] = MatrixElement::Koef(1f64);
+                row[size] = MatrixElement::Coordinate((0f64, 0f64));
                 // a = b/2 +c/2 => -2a + b + c = (0,0)
             }
             From(a, y, x, b) => {
                 let a_coor = get_var(a, &mut lookup, &mut reverse_lookup, &mut counter);
                 let b_coor = get_var(b, &mut lookup, &mut reverse_lookup, &mut counter);
-                row[a_coor] = -1;
-                row[b_coor] = 1;
-                results[command_counter] = (*y, *x);
+                row[a_coor] = MatrixElement::Koef(-1f64);
+                row[b_coor] = MatrixElement::Koef(1f64);
+                row[size] = MatrixElement::Coordinate((*y as f64, *x as f64));
                 // a + (y,x) = b => -a + b = (y,x)
             }
             At(a, y, x) => {
                 let a_coor = get_var(a, &mut lookup, &mut reverse_lookup, &mut counter);
-                row[a_coor] = 1;
-                results[command_counter] = (*y, *x);
+                row[a_coor] = MatrixElement::Koef(1f64);
+                row[size] = MatrixElement::Coordinate((*y as f64, *x as f64));
             }
             Command::Invalid => {}
         }
         command_counter = command_counter + 1;
     }
-    // println!("{:?}", matrix);
-    // println!("{:?}", results);
-    let mut solved = vec![false; commands.len()];
-    while solved.iter().any(|&x| !x) {
-        for i in 0..commands.len() {
-            if solved[i] {
-                continue;
-            }
-            let row = &mut matrix[i];
-            if row.iter().filter(|&x| *x != 0).count() == 1 {
-                for j in 0..row.len() {
-                    if row[j] != 0 {
-                        // let j = &row[j];
-                        solved[i] = true;
-                        let (ry, rx) = results[i].clone();
-                        let nr = (ry / row[j], rx / row[j]);
-                        solved_vals.insert(j, nr);
-                        row[j] = 1; // normalize koef
-                        for k in 0..matrix.len() {
-                            if solved[k] {
-                                continue;
-                            }
-                            let rrow = &mut matrix[k];
-                            if rrow[j] != 0 {
-                                let v = rrow[j];
-                                let (yval, xval) = results[i];
-                                let (exy, exx) = results[k];
-                                results[k] = (exy - v * yval, exx - v * xval);
-                                rrow[j] = 0; //replacing the value in equasion
-                            }
-                        }
-                        break;
-                    }
-                }
-            }
+    for i in 0..size{
+        let a_row = &matrix[i];
+        if !a_row[i].is_zero(){
+           continue;
         }
-        // now variable replacement (Gaus alg)
-        for i in 0..commands.len() {
-            if solved[i] {
-                continue;
+        //row swapping (m x n+1 matrix, m>n more commands than variables)
+        for j in i..commands.len(){
+            let b_row = &matrix[j];
+            if !b_row[i].is_zero(){
+                matrix.swap(i,j);
+                break;
             }
-            let mut row = matrix[i].clone();
-            let pos = row.iter().position(|x| *x != 0);
-            if pos.is_none() {
-                continue;
-            }
-            let p = pos.unwrap(); // position of the first var
-            let valp = row[p];
-            for j in i + 1..commands.len() {
-                let b_row = &mut matrix[j];
-                if b_row[p] == 0 {
-                    continue;
-                }
-                let valb = b_row[p];
-                let koef = lcm(valp, valb);
-                let koefp = koef / valp;
-                let koefb = koef / valb;
-                for k in 0..row.len() {
-                    row[k] = row[k] * koefp;
-                    b_row[k] = b_row[k] * koefb;
-                    b_row[k] = b_row[k] - row[k];
-                    let (yri, xri) = results[i];
-                    results[i] = (yri * koefp, xri * koefp);
-                    let (yrj, xrj) = results[j];
-                    results[j] = (yrj * koefb, xrj * koefb);
-                }
-            }
-            matrix[i] = row;
         }
     }
+    println!("{:?}", matrix);
+    // println!("{:?}", results);
+
 }
 pub fn solve() {
     let lines = read_file("day_7.txt");
@@ -573,7 +516,6 @@ pub fn solve() {
     }
     //  let x = iterate_over_vec(&filtered, &HashMap::new(), "X");
     // println!("Got the coordinates {:?}", x);
-    println!("{:?}", count_variables(&filtered));
+   // println!("{:?}", count_variables(&filtered));
     prepare_matrix(&filtered, count_variables(&filtered));
-    println!("{}", lcm(2, 5));
 }
