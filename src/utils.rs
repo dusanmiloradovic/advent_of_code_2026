@@ -69,3 +69,19 @@ pub fn get_boolean_matrix(file_name: &str) -> BooleanMatrixImpl {
     }
     matrix
 }
+
+pub fn gcd(mut a: i128, mut b: i128) -> i128 {
+    while b != 0 {
+        let temp = b;
+        b = a % b;
+        a = temp;
+    }
+    a
+}
+
+pub fn lcm(a: i128, b: i128) -> i128 {
+    if a == 0 || b == 0 {
+        return 0;
+    }
+    (a / gcd(a, b)) * b
+}
