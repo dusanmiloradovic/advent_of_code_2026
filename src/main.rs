@@ -6,6 +6,7 @@ pub mod robot_colors;
 pub mod shovel_map;
 pub mod square_count;
 pub mod utils;
+pub mod generate_pass;
 
 fn main() {
     //dusty_shed::result();
@@ -19,5 +20,6 @@ fn main() {
     //grid::solve_coordinates();
     //grid::solve_with_distance_matrix();
     //grid::bottom_up();
-    shovel_map::solve();
+    //shovel_map::solve();
+    generate_pass::solve();
 }
