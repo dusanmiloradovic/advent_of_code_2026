@@ -21,5 +21,5 @@ fn main() {
     //grid::solve_with_distance_matrix();
     //grid::bottom_up();
     //shovel_map::solve();
-    generate_pass::solve();
+    generate_pass::solve_steps();
 }
