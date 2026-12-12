@@ -7,6 +7,7 @@ pub mod shovel_map;
 pub mod square_count;
 pub mod utils;
 pub mod generate_pass;
+pub mod damaged_board;
 
 fn main() {
     //dusty_shed::result();
@@ -21,5 +22,6 @@ fn main() {
     //grid::solve_with_distance_matrix();
     //grid::bottom_up();
     //shovel_map::solve();
-    generate_pass::solve_steps();
+   // generate_pass::solve_steps();
+    damaged_board::solve();
 }

@@ -8,6 +8,15 @@ pub fn read_file(file_name: &str) -> Vec<String> {
         .collect()
 }
 
+pub fn read_file_to_char_matrix(file_name: &str) -> Vec<Vec<char>> {
+    let mut ret = Vec::new();
+    let lines = read_file(file_name);
+    for l in lines {
+        ret.push(l.chars().collect());
+    }
+    ret
+}
+
 pub fn get_vec__num_from_file(file_name: &str) -> Vec<i32> {
     read_file(file_name)
         .iter()
