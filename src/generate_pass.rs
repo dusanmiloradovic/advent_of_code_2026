@@ -59,17 +59,20 @@ pub fn solve() {
 }
 
 pub fn solve_steps() {
-    let seed = "abcde";
-    let password_start: usize = 100000000000060usize;
-    let password_len: usize = 8;
-    // let seed = "hgvrmpqj";
-    // let password_len: usize = 16;
-    // let password_start = 100000000000060usize;
-    let mut i = 1;
-    let mut len = 1;
+    // let seed = "abcde";
+    // let password_start: usize = 100000000000060usize;
+    // let password_len: usize = 8;
+    let seed = "hgvrmpqj";
+    let password_len: usize = 16;
+    let password_start = 100000000000000 + 1557;
+    let mut i = 0;
+    let mut len = seed.len();
     let mut prev_len = len;
     let mut prev_i = i;
-    while len < password_start {
+    while len <= password_start {
+        if (len < 100) {
+            println!("{} {}", i, len);
+        }
         prev_i = i;
         prev_len = len;
         i += 1;
@@ -78,33 +81,40 @@ pub fn solve_steps() {
     }
     println!("{}..{}", prev_i, prev_len);
     println!("{}..{}", i, len);
-    println!("{}", password_start - prev_len);
 
-    let seek_len = password_start - prev_len; // its added from previous step, so i can just look into difference
-    //now this is equivalent of finding the step where the len will be greater than that
+    //let seek_len = i;
 
     let mut pass_base = seed.to_string();
-    let mut i = 0usize;
+    let mut ii = 0usize;
 
-    while pass_base.len() < seek_len {
-        let extension = &pass_base[i..2 * i + 1].to_string();
-        for j in (i..2 * i + 1).rev() {
+    while pass_base.len() <= i * 2 {
+        //it is starting from seek_len
+        // from n..2n
+        for j in (ii..2 * ii + 1).rev() {
             let c = pass_base[j..j + 1].to_string();
             pass_base.push_str(&c);
         }
         // println!("{}",pass_base);
-        i = i + 1;
+        if pass_base.len() < 100 {
+            println!("len = {}", pass_base.len());
+        }
+        ii = ii + 1;
     }
 
-    println!("{}, {}", pass_base.len(), pass_base.len() - seek_len);
+    //let new_str: String = pass_base.chars().rev().collect();
+    let t = password_start - 1 - prev_len;
 
-    let pivot = pass_base.len() - seek_len; //since we are reversing, we are going from the right; and looking from this point leftwards
-    let mut rez = String::new();
-    for j in (pivot - password_len..pivot).rev() {
-        let c = pass_base[j..j + 1].to_string();
-        rez.push_str(&c);
+    // let st = 2 * i - start_seek;
+    // let rez = &pass_base[st..st + password_len];
+    let s = i - 1;
+    let st = 2 * s - t;
+    let mut res: String = "".to_string();
+    for k in 0..password_len {
+        let i = 2 * s - t - k;
+        res.push_str(&pass_base[i..i + 1]);
     }
-    println!("rezult = {}, should be edebcaac", rez);
+    // let pass_base_rev:String=pass_base.chars().rev().collect();
 
+    println!("rezult = {}", res);
     //edebcaac
 }
